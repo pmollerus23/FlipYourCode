@@ -1,0 +1,64 @@
+services:
+  database:
+    container_name: portfolioapp-database-dev
+    env_file:
+      - .env.development
+    volumes:
+      - portfolioapp-db-data:/var/lib/postgresql/data  # Use same volume name as production
+      - ./db/init:/docker-entrypoint-initdb.d:Z  # SELinux context for Fedora dev environment
+    ports:
+      - "5434:5432"  # Different port from production to avoid conflicts
+    networks:
+      - portfolioapp-network
+
+  server:
+    container_name: portfolioapp-server-dev
+    env_file:
+      - .env.development
+    volumes:
+      - ./server:/src/server
+    environment:
+      - ASPNETCORE_URLS=http://+:5000
+    ports:
+      - "127.0.0.1:5000:5000"
+    depends_on:
+      database:
+        condition: service_healthy
+    networks:
+      - portfolioapp-network
+
+  webapp:
+    container_name: portfolioapp-webapp-dev
+    build:
+      context: ./webapp
+      dockerfile: Dockerfile.dev
+      args:
+        - NODE_ENV=${NODE_ENV}
+        - VITE_API_BASE=${VITE_API_BASE}
+        - VITE_AUTH0_DOMAIN=${VITE_AUTH0_DOMAIN}
+        - VITE_AUTH0_CLIENT_ID=${VITE_AUTH0_CLIENT_ID}
+        - VITE_AUTH0_AUDIENCE=${VITE_AUTH0_AUDIENCE}
+    env_file:
+      - .env.development
+    environment:
+      - NODE_ENV=${NODE_ENV}
+    ports:
+      - "3001:5173"
+    volumes:
+      - ./webapp:/app:Z  # SELinux context for Fedora dev environment
+      - portfolioapp-webapp-node-modules:/app/node_modules
+    depends_on:
+      - server
+    networks:
+      - portfolioapp-network
+
+# Volumes section to ensure consistency with production
+volumes:
+  portfolioapp-db-data:  # Same name as production
+  portfolioapp-dataprotection-keys:  # Same name as production
+  portfolioapp-webapp-node-modules:  # Named volume for webapp dependencies
+
+# Networks section to ensure consistency with production
+networks:
+  portfolioapp-network:
+    driver: bridge

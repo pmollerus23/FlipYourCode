@@ -1,0 +1,70 @@
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant N as Nginx
+    participant R as React App
+    participant A as .NET API
+    participant DB as PostgreSQL
+    participant AUTH as Auth0
+    participant AI as OpenAI
+
+    Note over U,AI: Profile Creation Flow (409 Conflict Handling)
+    
+    U->>N: Access /profile
+    N->>R: Serve React App
+    R->>AUTH: Login/Get Token
+    AUTH-->>R: JWT Token
+    
+    R->>+A: GET /api/profile
+    A->>+DB: SELECT user_profiles WHERE user_id=?
+    DB-->>-A: Profile not found
+    A-->>-R: 404 Not Found
+    
+    R->>+A: POST /api/profile/sync-auth0
+    A->>AUTH: GET /userinfo (extract email)
+    AUTH-->>A: User info with email
+    A->>+DB: INSERT INTO user_profiles
+    Note over DB: Unique constraint violation on email
+    DB-->>-A: PostgresException (23505)
+    A->>+DB: SELECT user_profiles WHERE email=?
+    DB-->>-A: Existing profile data
+    A-->>-R: 409 Conflict + Existing Profile
+    
+    Note over R: ProfileConflictError caught
+    R->>R: Use existing profile from error response
+    R->>U: Display profile (seamless experience)
+
+    Note over U,AI: Chat/RAG Flow
+    
+    U->>R: Type message in chat
+    R->>+A: POST /api/rag/chat
+    A->>+AI: Generate embeddings for query
+    AI-->>-A: Query vector
+    A->>+DB: Vector similarity search on profile_chunks
+    DB-->>-A: Relevant chunks
+    A->>+AI: Generate response with context
+    AI-->>-A: AI response
+    A-->>-R: Chat response
+    R->>U: Display AI response
+
+    Note over U,AI: Contact Flow
+    
+    U->>R: Submit contact form
+    R->>+A: POST /api/contact
+    A->>+DB: INSERT INTO message_threads, messages
+    DB-->>-A: Thread created
+    A->>POSTMARK: Send email notification
+    A-->>-R: Success response
+    R->>U: Show success message
+
+    Note over U,AI: Profile Update Flow
+    
+    U->>R: Edit profile fields
+    U->>R: Click Save
+    R->>+A: PUT /api/profile
+    A->>+DB: UPDATE user_profiles SET ... WHERE user_id=?
+    DB-->>-A: Updated profile
+    A-->>-R: Updated profile data
+    R->>R: Update local state
+    R->>U: Show success message
+```

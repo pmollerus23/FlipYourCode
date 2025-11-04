@@ -1,0 +1,30 @@
+# Development Dockerfile for hot reloading
+FROM node:20-alpine
+WORKDIR /app
+
+# Accept build arguments for environment variables (even in dev mode)
+ARG NODE_ENV=development
+ARG VITE_API_BASE
+ARG VITE_AUTH0_DOMAIN
+ARG VITE_AUTH0_CLIENT_ID
+ARG VITE_AUTH0_AUDIENCE
+
+# Set environment variables for the development server
+ENV NODE_ENV=$NODE_ENV
+ENV VITE_API_BASE=$VITE_API_BASE
+ENV VITE_AUTH0_DOMAIN=$VITE_AUTH0_DOMAIN
+ENV VITE_AUTH0_CLIENT_ID=$VITE_AUTH0_CLIENT_ID
+ENV VITE_AUTH0_AUDIENCE=$VITE_AUTH0_AUDIENCE
+
+# Copy package files
+COPY package*.json ./
+RUN npm ci --include=dev
+
+# Copy source code
+COPY . .
+
+# Expose Vite dev server port
+EXPOSE 5173
+
+# Start development server
+CMD ["npm", "run", "dev"]

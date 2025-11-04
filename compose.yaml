@@ -1,0 +1,80 @@
+﻿services:
+  database:
+    image: pgvector/pgvector:pg16
+    container_name: portfolioapp-database
+    env_file:
+      - .env
+    environment:
+      # Fix collation issues by specifying locale settings
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --lc-collate=C --lc-ctype=C"
+    ports:
+      - "5433:5432"
+    volumes:
+      - portfolioapp-db-data:/var/lib/postgresql/data
+      # Remove :Z flag for Ubuntu (SELinux not used)
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d portfolio_rag"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    networks:
+      - portfolioapp-network
+
+  server:
+    container_name: portfolioapp-server
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    env_file:
+      - .env
+    environment:
+      # Persist DataProtection keys across restarts (optional but recommended)
+      ASPNETCORE_DataProtection__Directory: /keys
+    volumes:
+      - portfolioapp-dataprotection-keys:/keys
+    depends_on:
+      database:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:5000:5000"   # host 5000 -> container 5000
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:5000/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 20s   # give the app time to boot & connect to DB
+    restart: unless-stopped
+    networks:
+      - portfolioapp-network
+
+  webapp:
+    container_name: portfolioapp-webapp
+    build:
+      context: ./webapp
+      dockerfile: Dockerfile
+      args:
+        - NODE_ENV=${NODE_ENV}
+        - VITE_API_BASE=${VITE_API_BASE}
+        - VITE_AUTH0_DOMAIN=${VITE_AUTH0_DOMAIN}
+        - VITE_AUTH0_CLIENT_ID=${VITE_AUTH0_CLIENT_ID}
+        - VITE_AUTH0_AUDIENCE=${VITE_AUTH0_AUDIENCE}
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=${NODE_ENV}
+    ports:
+      - "3000:80"
+    depends_on:
+      - server
+    networks:
+      - portfolioapp-network
+
+volumes:
+  portfolioapp-db-data:
+  portfolioapp-dataprotection-keys:
+
+networks:
+  portfolioapp-network:
+    driver: bridge

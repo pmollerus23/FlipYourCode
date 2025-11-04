@@ -1,0 +1,30 @@
+{
+  "Auth0": {
+    "Domain": "",
+    "Audience": "",
+    "ManagementClientId": "",
+    "ManagementClientSecret": ""
+  },
+  "OpenAI": {
+    "ApiKey": ""
+  },
+  "kestrel": {
+    "Endpoints": {
+      "Http": {
+        "Url": "http://0.0.0.0:5000"
+      }
+    }
+  },
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "AllowedHosts": "*",
+  "Email": {
+    "FromAddress": "your-email@example.com",
+    "FromName": "Your Name",
+    "PostmarkApiKey": ""
+  }
+}

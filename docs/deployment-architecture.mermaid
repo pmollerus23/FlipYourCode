@@ -1,0 +1,144 @@
+```mermaid
+graph TB
+    subgraph "Host Environment"
+        subgraph "Docker Engine"
+            subgraph "portfolioapp-network (Bridge)"
+                
+                subgraph "Database Container"
+                    subgraph "portfolioapp-database[-dev]"
+                        PG[PostgreSQL 16<br/>pgvector/pgvector:pg16]
+                        INIT[Init Scripts<br/>/docker-entrypoint-initdb.d/]
+                        PGDATA[Data Directory<br/>/var/lib/postgresql/data]
+                    end
+                end
+                
+                subgraph "Backend Container"
+                    subgraph "portfolioapp-server[-dev]"
+                        DOTNET[.NET 9.0 Runtime<br/>mcr.microsoft.com/dotnet/aspnet:9.0]
+                        APP[PortfolioApp API<br/>server.dll]
+                        KEYS[DataProtection Keys<br/>/keys]
+                    end
+                end
+                
+                subgraph "Frontend Container"
+                    subgraph "portfolioapp-webapp[-dev]"
+                        NGINX_C[Nginx 1.27<br/>nginx:1.27-alpine]
+                        STATIC[Static Assets<br/>/usr/share/nginx/html]
+                        PROXY[API Proxy<br/>/api/* → server:5000]
+                    end
+                end
+            end
+            
+            subgraph "Docker Volumes"
+                DBVOL[(portfolioapp-db-data)]
+                KEYVOL[(portfolioapp-dataprotection-keys)]
+            end
+        end
+        
+        subgraph "Host Ports"
+            H5000[Host :5000]
+            H3000[Host :3000]
+            H5433[Host :5433]
+            H5434[Host :5434<br/>Dev Only]
+            H3001[Host :3001<br/>Dev Only]
+        end
+        
+        subgraph "Build Context"
+            SRVBUILD[server/<br/>Dockerfile]
+            WEBUILD[webapp/<br/>Dockerfile]
+            WEBUILDDEV[webapp/<br/>Dockerfile.dev]
+            COMPOSE[compose.yaml]
+            COMPOSEDEV[compose.dev.yaml]
+        end
+    end
+    
+    subgraph "External Dependencies"
+        REGISTRY[Docker Registry<br/>mcr.microsoft.com<br/>nginx<br/>pgvector]
+        
+        subgraph "Runtime Dependencies"
+            AUTH0EXT[Auth0<br/>dev-nq7bbaoo084blu3p.us.auth0.com]
+            OPENAIEXT[OpenAI API<br/>api.openai.com]
+            POSTMARKEXT[Postmark<br/>Email Service]
+            AZUREEXT[Azure Key Vault<br/>Secret Management]
+        end
+    end
+
+    %% Port Mappings
+    H5000 -.->|127.0.0.1:5000:5000| APP
+    H3000 -.->|3000:80| NGINX_C
+    H5433 -.->|5433:5432| PG
+    H5434 -.->|5434:5432<br/>Dev Override| PG
+    H3001 -.->|3001:5173<br/>Dev Only| NGINX_C
+
+    %% Volume Mounts
+    DBVOL -.->|Mount| PGDATA
+    KEYVOL -.->|Mount| KEYS
+    INIT -.->|Read-Only| COMPOSE
+
+    %% Container Communication
+    NGINX_C -->|Internal Network| APP
+    APP -->|Internal Network| PG
+    
+    %% Build Dependencies
+    SRVBUILD -.->|Build Context| DOTNET
+    WEBUILD -.->|Build Context| NGINX_C
+    WEBUILDDEV -.->|Dev Build| NGINX_C
+    
+    %% External Registry
+    REGISTRY -.->|Pull Images| PG
+    REGISTRY -.->|Pull Images| DOTNET
+    REGISTRY -.->|Pull Images| NGINX_C
+    
+    %% Runtime External Calls
+    APP <-.->|HTTPS| AUTH0EXT
+    APP <-.->|HTTPS| OPENAIEXT
+    APP <-.->|HTTPS| POSTMARKEXT
+    APP <-.->|HTTPS| AZUREEXT
+
+    %% Configuration Flow
+    subgraph "Environment Configuration"
+        PRODENV[Production Environment<br/>compose.yaml]
+        DEVENV[Development Environment<br/>compose.dev.yaml]
+        APPSET[appsettings.json<br/>appsettings.Development.json]
+    end
+    
+    PRODENV -.->|Configure| APP
+    DEVENV -.->|Override| APP
+    APPSET -.->|App Config| APP
+
+    %% Health Checks
+    subgraph "Health Monitoring"
+        DBHC[Database Health<br/>pg_isready]
+        APIHC[API Health<br/>curl /health]
+    end
+    
+    DBHC -.->|Monitor| PG
+    APIHC -.->|Monitor| APP
+
+    %% Development Features
+    subgraph "Development Features" 
+        VOLMOUNT[Volume Mounting<br/>./server:/src/server<br/>./webapp:/app]
+        HOTRELOAD[Hot Reload<br/>Vite Dev Server]
+        LIVECODE[Live Code Changes]
+    end
+    
+    VOLMOUNT -.->|Dev Mode| APP
+    VOLMOUNT -.->|Dev Mode| NGINX_C
+    HOTRELOAD -.->|Dev Mode| NGINX_C
+    LIVECODE -.->|Dev Mode| VOLMOUNT
+
+    %% Styling
+    classDef container fill:#4ecdc4,stroke:#333,stroke-width:2px,color:#fff
+    classDef volume fill:#ff9ff3,stroke:#333,stroke-width:2px,color:#333
+    classDef port fill:#feca57,stroke:#333,stroke-width:2px,color:#333
+    classDef external fill:#ff6b6b,stroke:#333,stroke-width:2px,color:#fff
+    classDef config fill:#a8e6cf,stroke:#333,stroke-width:2px,color:#333
+    classDef build fill:#dda0dd,stroke:#333,stroke-width:2px,color:#333
+
+    class PG,DOTNET,NGINX_C,APP,PGDATA,KEYS,STATIC,PROXY container
+    class DBVOL,KEYVOL volume
+    class H5000,H3000,H5433,H5434,H3001 port
+    class AUTH0EXT,OPENAIEXT,POSTMARKEXT,AZUREEXT,REGISTRY external
+    class PRODENV,DEVENV,APPSET,DBHC,APIHC config
+    class SRVBUILD,WEBUILD,WEBUILDDEV,COMPOSE,COMPOSEDEV,VOLMOUNT,HOTRELOAD,LIVECODE build
+```

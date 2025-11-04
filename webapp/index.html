@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>flipyourcode</title>
+    <!-- Prevent theme flash: set initial theme class BEFORE app JS loads -->
+    <script>
+      (() => {
+        try {
+          const ls = localStorage.getItem('theme');
+          const system = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          const wantsDark = ls ? ls === 'dark' : system;
+          if (wantsDark) document.documentElement.classList.add('dark');
+          // Hint browser for built-in form controls / scrollbars
+          document.documentElement.style.colorScheme = wantsDark ? 'dark' : 'light';
+        } catch (_) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

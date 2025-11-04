@@ -1,0 +1,190 @@
+```mermaid
+graph TB
+    %% External Services
+    subgraph "External Services"
+        AUTH0[Auth0 Identity Provider]
+        OPENAI[OpenAI API]
+        POSTMARK[Postmark Email Service]
+        AZURE[Azure Key Vault]
+    end
+
+    %% Client Layer
+    subgraph "Client Layer"
+        BROWSER[Web Browser]
+        MOBILE[Mobile Browser]
+    end
+
+    %% Infrastructure Layer
+    subgraph "Docker Infrastructure"
+        subgraph "portfolioapp-network"
+            subgraph "Frontend Container"
+                NGINX[Nginx Reverse Proxy<br/>Port 80/3000]
+                WEBAPP[React App<br/>Vite Build]
+            end
+            
+            subgraph "Backend Container"
+                API[.NET Core API<br/>Port 5000]
+                MIDDLEWARE[Auth Middleware<br/>CORS & Security]
+            end
+            
+            subgraph "Database Container"
+                POSTGRES[(PostgreSQL 16<br/>with pgvector<br/>Port 5432)]
+                PGVECTOR[Vector Extensions]
+            end
+        end
+        
+        subgraph "Volumes"
+            DBDATA[(Database Data)]
+            DPKEYS[(DataProtection Keys)]
+        end
+    end
+
+    %% Application Architecture
+    subgraph "Frontend Architecture"
+        subgraph "React Components"
+            PAGES[Pages<br/>Profile, About, Home]
+            LAYOUT[Layout Components<br/>Header, Navigation]
+            UI[UI Components<br/>Theme Toggle, Modals]
+            CHAT[Chat Widget<br/>AI Integration]
+        end
+        
+        subgraph "Frontend Services"
+            PROFILEAPI[Profile API Client]
+            RAGCLIENT[RAG Client]
+            AUTHLIB[Auth0 Provider]
+            THEMELIB[Theme Provider]
+        end
+        
+        subgraph "Frontend State"
+            AUTHSTATE[Auth State]
+            PROFILESTATE[Profile State]
+            THEMESTATE[Theme State]
+        end
+    end
+
+    subgraph "Backend Architecture"
+        subgraph "Controllers"
+            PROFILECTRL[Profile Controller<br/>CRUD Operations]
+            CONTACTCTRL[Contact Controller<br/>Email Integration]
+            RAGCTRL[RAG Controller<br/>AI Chat]
+            THREADCTRL[Thread Controller<br/>Message Management]
+        end
+        
+        subgraph "Services"
+            RAGSERVICE[RAG Service<br/>OpenAI Integration]
+            EMAILSERVICE[Email Service<br/>Postmark Integration]
+        end
+        
+        subgraph "Repositories"
+            PROFILEREPO[User Profile Repository<br/>Profile CRUD]
+            CHUNKREPO[Profile Chunk Repository<br/>Vector Operations]
+        end
+        
+        subgraph "Models"
+            USERPROFILE[User Profile Models<br/>Request/Response DTOs]
+            EXCEPTIONS[Custom Exceptions<br/>DuplicateEmailException]
+            CHATMODELS[Chat Models<br/>Request/Response]
+        end
+        
+        subgraph "Extensions"
+            APPSERVICES[Application Services<br/>DI Configuration]
+            AUTHEXT[Authentication<br/>JWT/Auth0 Config]
+            CORSEXT[CORS Policy<br/>Cross-Origin Setup]
+        end
+    end
+
+    %% Database Schema
+    subgraph "Database Schema"
+        subgraph "Profile System"
+            USERPROFILES[(user_profiles<br/>Primary Key: user_id<br/>Unique: email)]
+        end
+        
+        subgraph "RAG System"
+            PROFILECHUNKS[(profile_chunks<br/>Vector Embeddings<br/>HNSW Index)]
+        end
+        
+        subgraph "Contact System"
+            THREADS[(message_threads<br/>Contact Conversations)]
+            MESSAGES[(messages<br/>Individual Messages)]
+        end
+    end
+
+    %% Data Flow Connections
+    BROWSER --> NGINX
+    MOBILE --> NGINX
+    NGINX --> WEBAPP
+    NGINX -.->|API Proxy| API
+    
+    %% Frontend Internal Connections
+    WEBAPP --> PAGES
+    WEBAPP --> LAYOUT
+    WEBAPP --> UI
+    WEBAPP --> CHAT
+    PAGES --> PROFILEAPI
+    CHAT --> RAGCLIENT
+    WEBAPP --> AUTHLIB
+    WEBAPP --> THEMELIB
+    AUTHLIB --> AUTHSTATE
+    PROFILEAPI --> PROFILESTATE
+    THEMELIB --> THEMESTATE
+
+    %% Authentication Flow
+    AUTHLIB <--> AUTH0
+    API --> MIDDLEWARE
+    MIDDLEWARE <--> AUTH0
+
+    %% Backend Internal Connections
+    API --> PROFILECTRL
+    API --> CONTACTCTRL
+    API --> RAGCTRL
+    API --> THREADCTRL
+    
+    PROFILECTRL --> PROFILEREPO
+    CONTACTCTRL --> EMAILSERVICE
+    RAGCTRL --> RAGSERVICE
+    RAGCTRL --> CHUNKREPO
+    
+    RAGSERVICE <--> OPENAI
+    EMAILSERVICE <--> POSTMARK
+    
+    PROFILECTRL --> USERPROFILE
+    PROFILECTRL --> EXCEPTIONS
+    RAGCTRL --> CHATMODELS
+    
+    API --> APPSERVICES
+    API --> AUTHEXT
+    API --> CORSEXT
+
+    %% Database Connections
+    PROFILEREPO --> USERPROFILES
+    CHUNKREPO --> PROFILECHUNKS
+    THREADCTRL --> THREADS
+    THREADCTRL --> MESSAGES
+    
+    POSTGRES --> PGVECTOR
+    POSTGRES --> DBDATA
+    API --> DPKEYS
+
+    %% Configuration & Secrets
+    API -.->|Secrets| AZURE
+    API -.->|Config| APPSERVICES
+
+    %% Volume Mounting
+    POSTGRES -.-> DBDATA
+    API -.-> DPKEYS
+
+    %% Styling
+    classDef external fill:#ff6b6b,stroke:#333,stroke-width:2px,color:#fff
+    classDef infrastructure fill:#4ecdc4,stroke:#333,stroke-width:2px,color:#fff
+    classDef frontend fill:#45b7d1,stroke:#333,stroke-width:2px,color:#fff
+    classDef backend fill:#96ceb4,stroke:#333,stroke-width:2px,color:#fff
+    classDef database fill:#feca57,stroke:#333,stroke-width:2px,color:#333
+    classDef volume fill:#ff9ff3,stroke:#333,stroke-width:2px,color:#333
+
+    class AUTH0,OPENAI,POSTMARK,AZURE external
+    class NGINX,API,POSTGRES,DBDATA,DPKEYS infrastructure
+    class WEBAPP,PAGES,LAYOUT,UI,CHAT,PROFILEAPI,RAGCLIENT,AUTHLIB,THEMELIB,AUTHSTATE,PROFILESTATE,THEMESTATE frontend
+    class PROFILECTRL,CONTACTCTRL,RAGCTRL,THREADCTRL,RAGSERVICE,EMAILSERVICE,PROFILEREPO,CHUNKREPO,USERPROFILE,EXCEPTIONS,CHATMODELS,APPSERVICES,AUTHEXT,CORSEXT backend
+    class USERPROFILES,PROFILECHUNKS,THREADS,MESSAGES,PGVECTOR database
+    class DBDATA,DPKEYS volume
+```
